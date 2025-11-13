@@ -37,17 +37,29 @@ class NeuroLensAPITester:
             print(f"   Response: {response_data}")
     
     def test_health_check(self):
-        """Test GET / - Health check endpoint"""
+        """Test GET / - Health check endpoint (Note: conflicts with frontend routing)"""
         try:
+            # Try to access the backend health check directly
+            # Note: The root URL serves frontend, so we test if backend is responsive via API endpoints
             response = requests.get(f"{BACKEND_URL}/", timeout=10)
             
             if response.status_code == 200:
-                data = response.json()
-                if "message" in data and "version" in data:
-                    self.log_test("Health Check", True, f"API running, version: {data.get('version')}")
-                    return True
+                # Check if this is the frontend HTML or backend JSON
+                content_type = response.headers.get('content-type', '').lower()
+                if 'application/json' in content_type:
+                    data = response.json()
+                    if "message" in data and "version" in data:
+                        self.log_test("Health Check", True, f"API running, version: {data.get('version')}")
+                        return True
+                    else:
+                        self.log_test("Health Check", False, "Missing required fields in response", data)
+                        return False
+                elif 'text/html' in content_type:
+                    # This is the frontend HTML - backend health check is not accessible at root
+                    self.log_test("Health Check", False, "Root URL serves frontend HTML, backend health check not accessible")
+                    return False
                 else:
-                    self.log_test("Health Check", False, "Missing required fields in response", data)
+                    self.log_test("Health Check", False, f"Unexpected content type: {content_type}")
                     return False
             else:
                 self.log_test("Health Check", False, f"HTTP {response.status_code}: {response.text}")
